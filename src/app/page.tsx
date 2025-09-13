@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useForm, useFieldArray } from "react-hook-form";
+import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,55 +102,14 @@ export default function Home() {
             <CardTitle>Events & Items</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            {eventsFA.fields.map((field, idx) => {
-              const itemsFA = useFieldArray({ control: form.control, name: `events.${idx}.items` as const });
-              return (
-                <div key={field.id} className="rounded-md border p-4 space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="space-y-2">
-                      <Label>Event Name</Label>
-                      <Input {...form.register(`events.${idx}.name` as const)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Date</Label>
-                      <Input type="date" {...form.register(`events.${idx}.date` as const)} />
-                    </div>
-                    <div className="flex items-end justify-end gap-2">
-                      <Button type="button" variant="outline" onClick={() => itemsFA.append({ name: "", cost: 0 })}>
-                        Add Item
-                      </Button>
-                      <Button type="button" variant="ghost" onClick={() => eventsFA.remove(idx)}>
-                        Remove Event
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    {itemsFA.fields.map((it, j) => (
-                      <div key={it.id} className="grid gap-3 sm:grid-cols-6">
-                        <div className="sm:col-span-4">
-                          <Label className="sr-only">Item Name</Label>
-                          <Input placeholder="Item description" {...form.register(`events.${idx}.items.${j}.name` as const)} />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <Label className="sr-only">Cost</Label>
-                          <Input type="number" step="0.01" min={0} {...form.register(`events.${idx}.items.${j}.cost` as const, { valueAsNumber: true })} />
-                        </div>
-                        <div className="sm:col-span-6 flex justify-end">
-                          <Button type="button" variant="ghost" onClick={() => itemsFA.remove(j)}>
-                            Remove Item
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                    {itemsFA.fields.length === 0 && (
-                      <Button type="button" variant="outline" onClick={() => itemsFA.append({ name: "", cost: 0 })}>
-                        Add first item
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            {eventsFA.fields.map((field, idx) => (
+              <EventSection
+                key={field.id}
+                form={form}
+                index={idx}
+                onRemoveEvent={() => eventsFA.remove(idx)}
+              />
+            ))}
             <Button type="button" variant="outline" onClick={() => eventsFA.append({ name: "", date: new Date().toISOString().slice(0, 10), items: [{ name: "", cost: 0 }] })}>
               Add Event
             </Button>
@@ -201,6 +161,63 @@ export default function Home() {
           Letter saved to: <code>{resultPath}</code>
         </div>
       )}
+    </div>
+  );
+}
+
+type EventSectionProps = {
+  form: UseFormReturn<FormValues>;
+  index: number;
+  onRemoveEvent: () => void;
+};
+
+function EventSection({ form, index, onRemoveEvent }: EventSectionProps) {
+  const itemsFA = useFieldArray({ control: form.control, name: `events.${index}.items` as const });
+
+  return (
+    <div className="rounded-md border p-4 space-y-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-2">
+          <Label>Event Name</Label>
+          <Input {...form.register(`events.${index}.name` as const)} />
+        </div>
+        <div className="space-y-2">
+          <Label>Date</Label>
+          <Input type="date" {...form.register(`events.${index}.date` as const)} />
+        </div>
+        <div className="flex items-end justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => itemsFA.append({ name: "", cost: 0 })}>
+            Add Item
+          </Button>
+          <Button type="button" variant="ghost" onClick={onRemoveEvent}>
+            Remove Event
+          </Button>
+        </div>
+      </div>
+      <div className="space-y-3">
+        {itemsFA.fields.map((it, j) => (
+          <div key={it.id} className="grid gap-3 sm:grid-cols-6">
+            <div className="sm:col-span-4">
+              <Label className="sr-only">Item Name</Label>
+              <Input placeholder="Item description" {...form.register(`events.${index}.items.${j}.name` as const)} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label className="sr-only">Cost</Label>
+              <Input type="number" step="0.01" min={0} {...form.register(`events.${index}.items.${j}.cost` as const, { valueAsNumber: true })} />
+            </div>
+            <div className="sm:col-span-6 flex justify-end">
+              <Button type="button" variant="ghost" onClick={() => itemsFA.remove(j)}>
+                Remove Item
+              </Button>
+            </div>
+          </div>
+        ))}
+        {itemsFA.fields.length === 0 && (
+          <Button type="button" variant="outline" onClick={() => itemsFA.append({ name: "", cost: 0 })}>
+            Add first item
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
