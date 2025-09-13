@@ -16,6 +16,7 @@ import {
 import { writeFile, mkdir, readFile } from "fs/promises";
 import path from "path";
 import { getEnv } from "@/lib/env";
+import imageSize from "image-size";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,18 @@ export async function POST(req: NextRequest) {
   const peopleJson = String(form.get("people") || "[]");
     const totalAmount = Number(form.get("totalAmount") || 0);
   const imageFiles = form.getAll("images").filter(Boolean) as File[];
+
+    // Require minimum two images (e.g., one bill and one payment screenshot)
+    if (!imageFiles || imageFiles.length < 2) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error:
+            "Please attach at least two images: one bill and one payment confirmation screenshot.",
+        }),
+        { headers: { "Content-Type": "application/json" }, status: 400 }
+      );
+    }
 
     const events: Array<{ name: string; date: string; items: Array<{ name: string; cost: number }>; }> = JSON.parse(eventsJson);
     const people: Array<{ name: string; batch: string; email: string }>= JSON.parse(peopleJson);
@@ -209,7 +222,7 @@ export async function POST(req: NextRequest) {
             }),
             buildPeopleTable(people),
 
-            // Attachments section after tables
+            // Attachments section after tables (embed images)
             new Paragraph({ text: "", spacing: normalSpacing }),
             new Paragraph({
               children: [
@@ -221,16 +234,7 @@ export async function POST(req: NextRequest) {
               spacing: boldSpacing,
               alignment: AlignmentType.CENTER,
             }),
-            new Paragraph({
-              children: [
-                new TextRun({
-                  text: imageFiles.length
-                    ? `${imageFiles.length} attachment(s) provided with the submission.`
-                    : "<No attachments provided>",
-                }),
-              ],
-              spacing: normalSpacing,
-            }),
+            ...await buildImagesLayout(imageFiles),
           ],
         },
       ],
@@ -382,3 +386,110 @@ function listCell(items: string[]) {
   });
 }
 // Note: For simplicity, images are summarized above instead of embedded into the DOCX.
+// Build a layout of images, placing two high-resolution images side by side when feasible
+async function buildImagesLayout(files: File[]) {
+  // Target content width approximations (in CSS px; docx lib converts internally)
+  const PAGE_CONTENT_WIDTH = 600; // ~6.25in at 96dpi
+  const GUTTER = 16;
+  const HALF_WIDTH = Math.floor((PAGE_CONTENT_WIDTH - GUTTER) / 2);
+  // Enforce a fixed maximum width for images; images larger than this will be scaled down.
+  const MAX_IMAGE_WIDTH = HALF_WIDTH; // fixed width so two images fit side-by-side
+
+  type Img = {
+    buf: Buffer;
+    type: "png" | "jpg" | "gif";
+    origWidth: number;
+    origHeight: number;
+    targetWidth: number;
+    scaledHeight: number;
+  };
+
+  const imgs: Img[] = [];
+
+  for (const f of files) {
+    const mime = (f.type || "").toLowerCase();
+    let docxType: "png" | "jpg" | "gif" | null = null;
+    if (mime.includes("png")) docxType = "png";
+    else if (mime.includes("jpg") || mime.includes("jpeg")) docxType = "jpg";
+    else if (mime.includes("gif")) docxType = "gif";
+    if (!docxType) continue; // skip unsupported
+
+    const ab = await f.arrayBuffer();
+    const buf = Buffer.from(ab);
+    const dim = imageSize(buf);
+    const w = dim.width || PAGE_CONTENT_WIDTH;
+    const h = dim.height || Math.floor((PAGE_CONTENT_WIDTH * 3) / 4);
+
+    const targetWidth = Math.min(MAX_IMAGE_WIDTH, w);
+    const scaledHeight = Math.round(h * (targetWidth / w));
+    imgs.push({ buf, type: docxType, origWidth: w, origHeight: h, targetWidth, scaledHeight });
+  }
+
+  // Sort by scaled height and pair adjacent images (closest heights)
+  imgs.sort((a, b) => a.scaledHeight - b.scaledHeight);
+
+  const pairs: Array<[Img, Img] | [Img]> = [];
+  for (let i = 0; i < imgs.length; i += 2) {
+    if (i + 1 < imgs.length) pairs.push([imgs[i], imgs[i + 1]]);
+    else pairs.push([imgs[i]]);
+  }
+
+  const nodes: Array<Paragraph | Table> = [];
+  for (const p of pairs) {
+    if (p.length === 2) {
+      const [a, b] = p;
+      nodes.push(
+        new Table({
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  children: [
+                    new Paragraph({
+                      children: [
+                        new ImageRun({ data: a.buf, type: a.type, transformation: { width: a.targetWidth, height: a.scaledHeight } }),
+                      ],
+                      spacing: { before: 0, after: 200 },
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  children: [
+                    new Paragraph({
+                      children: [
+                        new ImageRun({ data: b.buf, type: b.type, transformation: { width: b.targetWidth, height: b.scaledHeight } }),
+                      ],
+                      spacing: { before: 0, after: 200 },
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+          width: { size: 100, type: WidthType.PERCENTAGE },
+        })
+      );
+    } else {
+      const [a] = p;
+      nodes.push(
+        new Paragraph({
+          children: [
+            new ImageRun({ data: a.buf, type: a.type, transformation: { width: a.targetWidth, height: a.scaledHeight } }),
+          ],
+          spacing: { before: 0, after: 200 },
+        })
+      );
+    }
+  }
+
+  if (!nodes.length) {
+    nodes.push(
+      new Paragraph({
+        children: [new TextRun({ text: "<No embeddable image types provided>", italics: true })],
+        spacing: { before: 0, after: 200 },
+      })
+    );
+  }
+
+  return nodes;
+}

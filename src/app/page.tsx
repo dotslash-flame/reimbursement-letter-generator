@@ -49,6 +49,13 @@ export default function Home() {
       alert("Please fill all required fields correctly.");
       return;
     }
+    // Client-side check: require at least two images
+    const fileInputEl = document.getElementById("images") as HTMLInputElement | null;
+    const count = fileInputEl?.files?.length ?? 0;
+    if (count < 2) {
+      alert("Please attach at least two images: one bill and one payment confirmation screenshot.");
+      return;
+    }
     setIsSubmitting(true);
     setResultPath(null);
     const fd = new FormData();
