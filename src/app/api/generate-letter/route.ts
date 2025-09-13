@@ -17,6 +17,7 @@ import { writeFile, mkdir, readFile } from "fs/promises";
 import path from "path";
 import { getEnv } from "@/lib/env";
 import imageSize from "image-size";
+import sharp from "sharp";
 
 export const runtime = "nodejs";
 
@@ -392,8 +393,9 @@ async function buildImagesLayout(files: File[]) {
   const PAGE_CONTENT_WIDTH = 600; // ~6.25in at 96dpi
   const GUTTER = 16;
   const HALF_WIDTH = Math.floor((PAGE_CONTENT_WIDTH - GUTTER) / 2);
-  // Enforce a fixed maximum width for images; images larger than this will be scaled down.
+  // Enforce maximum dimensions for images; images larger than these will be scaled down.
   const MAX_IMAGE_WIDTH = HALF_WIDTH; // fixed width so two images fit side-by-side
+  const MAX_IMAGE_HEIGHT = 300; // cap height to avoid overly tall images
 
   type Img = {
     buf: Buffer;
@@ -415,14 +417,31 @@ async function buildImagesLayout(files: File[]) {
     if (!docxType) continue; // skip unsupported
 
     const ab = await f.arrayBuffer();
-    const buf = Buffer.from(ab);
-    const dim = imageSize(buf);
+    const inputBuf = Buffer.from(ab);
+
+    // Normalize orientation and strip metadata using sharp
+    // rotate() will honor EXIF orientation and rotate pixels accordingly; with metadata({ exif: undefined }) we drop EXIF entirely
+    const normalized = await sharp(inputBuf)
+      .rotate() // auto-orient based on EXIF
+      .withMetadata({ exif: undefined, icc: undefined }) // strip orientation and other metadata
+      .toFormat(docxType === "jpg" ? "jpeg" : docxType) // ensure stable output format
+      .toBuffer();
+
+    // Get dimensions after normalization
+    const dim = imageSize(normalized);
     const w = dim.width || PAGE_CONTENT_WIDTH;
     const h = dim.height || Math.floor((PAGE_CONTENT_WIDTH * 3) / 4);
 
-    const targetWidth = Math.min(MAX_IMAGE_WIDTH, w);
-    const scaledHeight = Math.round(h * (targetWidth / w));
-    imgs.push({ buf, type: docxType, origWidth: w, origHeight: h, targetWidth, scaledHeight });
+  // Scale to fit within both width and height caps while preserving aspect ratio
+  const widthScale = MAX_IMAGE_WIDTH / w;
+  const heightScale = MAX_IMAGE_HEIGHT / h;
+  const scale = Math.min(1, widthScale, heightScale);
+  const targetWidth = Math.round(w * scale);
+  const scaledHeight = Math.round(h * scale);
+    // For docx, map jpeg back to 'jpg'
+    const typeForDocx = (docxType === "jpg" ? "jpg" : docxType);
+
+    imgs.push({ buf: normalized, type: typeForDocx, origWidth: w, origHeight: h, targetWidth, scaledHeight });
   }
 
   // Sort by scaled height and pair adjacent images (closest heights)
