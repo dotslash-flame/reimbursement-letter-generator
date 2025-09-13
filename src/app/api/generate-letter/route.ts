@@ -4,6 +4,7 @@ import {
   Document,
   Header,
   ImageRun,
+  LevelFormat,
   Packer,
   Paragraph,
   Table,
@@ -66,6 +67,28 @@ export async function POST(req: NextRequest) {
             },
           },
         },
+      },
+      numbering: {
+        config: [
+          {
+            reference: "dash-bullets",
+            levels: [
+              {
+                level: 0,
+                format: LevelFormat.BULLET,
+                text: "-",
+                alignment: AlignmentType.LEFT,
+                style: {
+                  paragraph: {
+                    alignment: AlignmentType.LEFT,
+                    indent: { left: 720, hanging: 360 }, // Indent list items by 0.63 cm
+                  }
+                }
+
+              },
+            ],
+          },
+        ],
       },
       sections: [
         {
@@ -253,10 +276,10 @@ function buildEventsTable(
       children: [
         cell(ev.name),
         cell(ev.date),
-        cell(
-          ev.items
-            .map((it) => `- ${it.name} - INR ${Number(it.cost).toFixed(2)}/-`)
-            .join("\n")
+        listCell(
+          ev.items.map(
+            (it) => `${it.name} - INR ${Number(it.cost).toFixed(2)}/-`
+          )
         ),
       ],
     })
@@ -343,6 +366,19 @@ function cell(text: string) {
         spacing: { before: 0, after: 200 },
       }),
     ],
+  });
+}
+// Create a table cell with an unordered list using '-' bullets
+function listCell(items: string[]) {
+  return new TableCell({
+    children: items.map(
+      (text) =>
+        new Paragraph({
+          text,
+          numbering: { reference: "dash-bullets", level: 0 },
+          spacing: { before: 0, after: 200 },
+        })
+    ),
   });
 }
 // Note: For simplicity, images are summarized above instead of embedded into the DOCX.
