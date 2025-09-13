@@ -1,103 +1,206 @@
-import Image from "next/image";
+"use client";
+
+import * as React from "react";
+import { useForm, useFieldArray } from "react-hook-form";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+const itemSchema = z.object({ name: z.string().min(1), cost: z.coerce.number().nonnegative() });
+const eventSchema = z.object({ name: z.string().min(1), date: z.string().min(1), items: z.array(itemSchema).min(1) });
+const personSchema = z.object({ name: z.string().min(1), batch: z.string().min(1), email: z.string().email() });
+const formSchema = z.object({
+  dateOfSubmission: z.string().min(1),
+  events: z.array(eventSchema).min(1),
+  people: z.array(personSchema).min(1),
+  images: z.any().optional(),
+});
+
+type FormValues = z.infer<typeof formSchema>;
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [resultPath, setResultPath] = React.useState<string | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const form = useForm<FormValues>({
+    defaultValues: {
+      dateOfSubmission: new Date().toISOString().slice(0, 10),
+      events: [
+        { name: "Example Event 1", date: new Date().toISOString().slice(0, 10), items: [{ name: "Item 1", cost: 200 }] },
+      ],
+      people: [{ name: "Example Person", batch: "UG2025", email: "example@flame.edu.in" }],
+    },
+  });
+
+  const eventsFA = useFieldArray({ control: form.control, name: "events" });
+  const peopleFA = useFieldArray({ control: form.control, name: "people" });
+
+  function totalAmount(values: FormValues) {
+    return values.events.reduce((sum, ev) => sum + ev.items.reduce((s, i) => s + (Number(i.cost) || 0), 0), 0);
+  }
+
+  async function onSubmit(values: FormValues) {
+    // Runtime validation
+    const parsed = formSchema.safeParse(values);
+    if (!parsed.success) {
+      alert("Please fill all required fields correctly.");
+      return;
+    }
+    setIsSubmitting(true);
+    setResultPath(null);
+    const fd = new FormData();
+    fd.append("dateOfSubmission", parsed.data.dateOfSubmission);
+    fd.append("events", JSON.stringify(parsed.data.events));
+    fd.append("people", JSON.stringify(parsed.data.people));
+    fd.append("totalAmount", String(totalAmount(parsed.data)));
+    const fileInput = (document.getElementById("images") as HTMLInputElement | null);
+    const files = fileInput?.files;
+    if (files) {
+      Array.from(files).forEach((f) => fd.append("images", f));
+    }
+
+    const res = await fetch("/api/generate-letter", { method: "POST", body: fd });
+    const data = await res.json();
+    setIsSubmitting(false);
+    if (data?.ok) setResultPath(data.path);
+    else alert(data?.error || "Failed to generate letter");
+  }
+
+  const clubName = process.env.NEXT_PUBLIC_CLUB_NAME || "Your Club";
+
+  const values = form.watch();
+  const total = totalAmount(values);
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-semibold">{clubName} — Reimbursement Letter</h1>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-6"
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>Submission Details</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="dateOfSubmission">Date of Submission</Label>
+              <Input id="dateOfSubmission" type="date" {...form.register("dateOfSubmission")} />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="images">Bills / Screenshots (multiple)</Label>
+              <Input id="images" type="file" multiple accept="image/*" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex items-center justify-between">
+            <CardTitle>Events & Items</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {eventsFA.fields.map((field, idx) => {
+              const itemsFA = useFieldArray({ control: form.control, name: `events.${idx}.items` as const });
+              return (
+                <div key={field.id} className="rounded-md border p-4 space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="space-y-2">
+                      <Label>Event Name</Label>
+                      <Input {...form.register(`events.${idx}.name` as const)} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Date</Label>
+                      <Input type="date" {...form.register(`events.${idx}.date` as const)} />
+                    </div>
+                    <div className="flex items-end justify-end gap-2">
+                      <Button type="button" variant="outline" onClick={() => itemsFA.append({ name: "", cost: 0 })}>
+                        Add Item
+                      </Button>
+                      <Button type="button" variant="ghost" onClick={() => eventsFA.remove(idx)}>
+                        Remove Event
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {itemsFA.fields.map((it, j) => (
+                      <div key={it.id} className="grid gap-3 sm:grid-cols-6">
+                        <div className="sm:col-span-4">
+                          <Label className="sr-only">Item Name</Label>
+                          <Input placeholder="Item description" {...form.register(`events.${idx}.items.${j}.name` as const)} />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <Label className="sr-only">Cost</Label>
+                          <Input type="number" step="0.01" min={0} {...form.register(`events.${idx}.items.${j}.cost` as const, { valueAsNumber: true })} />
+                        </div>
+                        <div className="sm:col-span-6 flex justify-end">
+                          <Button type="button" variant="ghost" onClick={() => itemsFA.remove(j)}>
+                            Remove Item
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    {itemsFA.fields.length === 0 && (
+                      <Button type="button" variant="outline" onClick={() => itemsFA.append({ name: "", cost: 0 })}>
+                        Add first item
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            <Button type="button" variant="outline" onClick={() => eventsFA.append({ name: "", date: new Date().toISOString().slice(0, 10), items: [{ name: "", cost: 0 }] })}>
+              Add Event
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Individuals to be Reimbursed</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {peopleFA.fields.map((field, idx) => (
+              <div key={field.id} className="grid gap-4 sm:grid-cols-10">
+                <div className="sm:col-span-4">
+                  <Label className="sr-only">Name</Label>
+                  <Input placeholder="Full name" {...form.register(`people.${idx}.name` as const)} />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label className="sr-only">Batch</Label>
+                  <Input placeholder="Batch" {...form.register(`people.${idx}.batch` as const)} />
+                </div>
+                <div className="sm:col-span-3">
+                  <Label className="sr-only">Email</Label>
+                  <Input placeholder="FLAME email" type="email" {...form.register(`people.${idx}.email` as const)} />
+                </div>
+                <div className="sm:col-span-1 flex items-center">
+                  <Button type="button" variant="ghost" onClick={() => peopleFA.remove(idx)}>
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ))}
+            <Button type="button" variant="outline" onClick={() => peopleFA.append({ name: "", batch: "", email: "" })}>
+              Add Person
+            </Button>
+          </CardContent>
+        </Card>
+
+        <div className="flex items-center justify-between">
+          <div className="text-sm text-neutral-600 dark:text-neutral-300">Total amount: INR {total.toFixed(2)}</div>
+          <Button disabled={isSubmitting} type="submit">
+            {isSubmitting ? "Generating…" : "Generate Letter"}
+          </Button>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      </form>
+
+      {resultPath && (
+        <div className="rounded-md border p-4 text-sm">
+          Letter saved to: <code>{resultPath}</code>
+        </div>
+      )}
     </div>
   );
 }

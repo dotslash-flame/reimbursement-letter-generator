@@ -1,0 +1,27 @@
+import { z } from "zod";
+
+const EnvSchema = z.object({
+  NEXT_PUBLIC_CLUB_NAME: z.string().min(1, "Club name missing"),
+  TREASURER_NAME: z.string().min(1),
+  TREASURER_STUDENT_ID: z.string().min(1),
+  TREASURER_BANK_NAME: z.string().min(1),
+  TREASURER_BANK_BRANCH: z.string().min(1),
+  TREASURER_ACCOUNT_NUMBER: z.string().min(1),
+  TREASURER_ACCOUNT_TYPE: z.string().min(1),
+  TREASURER_IFSC: z.string().min(1),
+});
+
+export type AppEnv = z.infer<typeof EnvSchema>;
+
+let cached: AppEnv | null = null;
+
+export function getEnv(): AppEnv {
+  if (cached) return cached;
+  const parsed = EnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
+    throw new Error(`Missing/invalid env vars:\n${issues}`);
+  }
+  cached = parsed.data;
+  return cached;
+}
