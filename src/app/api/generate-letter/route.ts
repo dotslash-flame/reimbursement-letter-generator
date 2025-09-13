@@ -123,7 +123,13 @@ export async function POST(req: NextRequest) {
             // Account details as separate paragraphs
             ...buildAccountParagraphs(env),
 
+            // Extra space before Thank you / Regards
+            new Paragraph({ text: "", spacing: { before: 0, after: 400 } }),
             p("Thank you."),
+            p("Regards,"),
+
+            // Extra space before the signature name equal to above
+            new Paragraph({ text: "", spacing: { before: 0, after: 400 } }),
 
             new Paragraph({
               children: [
@@ -144,14 +150,18 @@ export async function POST(req: NextRequest) {
 
             new Paragraph({
               children: [
-                new TextRun({ text: "Dr. Vahideh Razmi", bold: true }),
                 new TextRun({ text: "FLAME University.", italics: true }),              
               ],
               spacing: normalSpacing,
             }),
 
             // Tables should appear after the entire letter and signature
-            new Paragraph({ text: "", spacing: normalSpacing }),
+            // Start tables on a new page
+            new Paragraph({
+              text: "",
+              pageBreakBefore: true,
+              spacing: normalSpacing,
+            }),
             new Paragraph({
               alignment: AlignmentType.CENTER,
               children: [
@@ -320,14 +330,19 @@ function buildAccountParagraphs(env: ReturnType<typeof getEnv>) {
 }
 
 function cell(text: string) {
+  // Split by newlines
+  const parts = text.split("\n");
   return new TableCell({
     children: [
       new Paragraph({
-        children: [new TextRun(text)],
+        children: parts.flatMap((part, i) => [
+          new TextRun({ text: ` ${part}` }),
+          // Insert line break after each part except the last
+          ...(i < parts.length - 1 ? [new TextRun({ break: 1 })] : []),
+        ]),
         spacing: { before: 0, after: 200 },
       }),
     ],
   });
 }
-
 // Note: For simplicity, images are summarized above instead of embedded into the DOCX.
