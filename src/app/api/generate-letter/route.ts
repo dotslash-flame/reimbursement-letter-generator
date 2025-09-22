@@ -1,20 +1,6 @@
-import {
-  AlignmentType,
-  Document,
-  Header,
-  ImageRun,
-  Packer,
-  Paragraph,
-  TextRun,
-  LevelFormat,
-  WidthType,
-} from "docx";
-
 import { NextRequest } from "next/server";
 import { createReimbursementDoc } from "@/lib/createReimbursementDoc";
-
-import { writeFile, mkdir, readFile } from "fs/promises";
-import path from "path";
+// We now return the file directly; no local filesystem writes
 // Removed env usage for club/treasurer; values come from the form
 
 export const runtime = "nodejs";
@@ -70,22 +56,19 @@ export async function POST(req: NextRequest) {
         treasurerIFSC,
       },
     });
-    const lettersDir = path.join(process.cwd(), "letters");
-    await mkdir(lettersDir, { recursive: true });
     const safeClub = (clubName || "Club").replace(/\s+/g, "-");
     const fileName = `${safeClub}-reimbursement-${Date.now()}.docx`;
-    const filePath = path.join(lettersDir, fileName);
-    await writeFile(filePath, buffer);
 
-    return new Response(
-      JSON.stringify({ ok: true, path: `letters/${fileName}` }),
-      { headers: { "Content-Type": "application/json" }, status: 200 }
+    const headers = new Headers();
+    headers.set(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     );
+    headers.set("Content-Disposition", `attachment; filename="${encodeURIComponent(fileName)}"`);
+    const ab = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    return new Response(ab as unknown as BodyInit, { status: 200, headers });
   } catch (err: any) {
     console.error(err);
-    return new Response(JSON.stringify({ ok: false, error: err?.message || String(err) }), {
-      headers: { "Content-Type": "application/json" },
-      status: 500,
-    });
+    return new Response(err?.message || String(err), { status: 500 });
   }
 }

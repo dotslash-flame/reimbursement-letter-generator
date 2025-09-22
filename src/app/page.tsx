@@ -32,7 +32,8 @@ type FormValues = z.infer<typeof formSchema>;
 
 export default function Home() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [resultPath, setResultPath] = React.useState<string | null>(null);
+  const [generatedBlob, setGeneratedBlob] = React.useState<Blob | null>(null);
+  const [generatedFileName, setGeneratedFileName] = React.useState<string | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const { data: session } = useSession();
 
@@ -76,7 +77,8 @@ export default function Home() {
       return;
     }
     setIsSubmitting(true);
-    setResultPath(null);
+  setGeneratedBlob(null);
+  setGeneratedFileName(null);
     const fd = new FormData();
   fd.append("clubName", parsed.data.clubName);
   fd.append("treasurerName", parsed.data.treasurerName);
@@ -97,10 +99,19 @@ export default function Home() {
     }
 
     const res = await fetch("/api/generate-letter", { method: "POST", body: fd });
-    const data = await res.json();
     setIsSubmitting(false);
-    if (data?.ok) setResultPath(data.path);
-    else alert(data?.error || "Failed to generate letter");
+    if (!res.ok) {
+      const txt = await res.text();
+      alert(txt || "Failed to generate letter");
+      return;
+    }
+    // Response is the .docx bytes; attempt to infer filename from Content-Disposition
+    const cd = res.headers.get("Content-Disposition") || "";
+    const match = cd.match(/filename="?([^";]+)"?/i);
+    const fileName = match?.[1] || `reimbursement-${Date.now()}.docx`;
+    const blob = await res.blob();
+    setGeneratedBlob(blob);
+    setGeneratedFileName(fileName);
   }
 
   const clubName = form.watch("clubName") || "Your Club";
@@ -229,51 +240,53 @@ export default function Home() {
           </Button>
         </div>
       </form>
-
-      {resultPath && (
+      {generatedBlob && (
         <div className="rounded-md border p-4 space-y-3 text-sm">
-          <div>
-            Letter saved to: <code>{resultPath}</code>
-          </div>
           <div className="flex gap-2 flex-wrap">
-            <a
-              className="underline text-blue-600"
-              href={`/${resultPath}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Download .docx
-            </a>
-            <a
-              className="underline text-blue-600"
-              href={`https://view.officeapps.live.com/op/view.aspx?src=${typeof window !== "undefined" ? encodeURIComponent(window.location.origin + "/" + resultPath) : ""}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Preview online
-            </a>
-          </div>
-          <div className="pt-2 border-t flex items-center gap-3">
             <Button
               type="button"
-              disabled={!session || !resultPath || uploading}
+              variant="outline"
+              onClick={() => {
+                if (!generatedBlob) return;
+                const url = URL.createObjectURL(generatedBlob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = generatedFileName || "letter.docx";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Download .docx
+            </Button>
+            <Button
+              type="button"
+              disabled={!session || uploading}
               onClick={async () => {
                 if (!session) {
                   signIn("google");
                   return;
                 }
-                if (!resultPath) return;
+                if (!generatedBlob) return;
                 setUploading(true);
                 try {
-                  const blob = await (await fetch(`/${resultPath}`)).blob();
                   const fd = new FormData();
-                  fd.append("file", new File([blob], resultPath.split("/").pop() || "letter.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
-                  fd.append("name", resultPath.split("/").pop() || "letter.docx");
+                  fd.append(
+                    "file",
+                    new File(
+                      [generatedBlob],
+                      generatedFileName || "letter.docx",
+                      {
+                        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                      }
+                    )
+                  );
+                  fd.append("name", generatedFileName || "letter.docx");
                   const res = await fetch("/api/upload-to-drive", { method: "POST", body: fd });
                   const json = await res.json();
                   if (json?.ok) {
                     alert("Uploaded to Drive. You can manage sharing in Google Drive.");
-                    // Optionally show link
                     if (json.file?.webViewLink) {
                       window.open(json.file.webViewLink, "_blank");
                     }
@@ -352,3 +365,4 @@ function EventSection({ form, index, onRemoveEvent }: EventSectionProps) {
     </div>
   );
 }
+ 

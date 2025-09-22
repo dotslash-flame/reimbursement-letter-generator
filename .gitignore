@@ -39,8 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-    
-# generated letters
-letters/
+
 
 client_secret.json
