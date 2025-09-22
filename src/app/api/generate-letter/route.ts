@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { createReimbursementDoc } from "@/lib/createReimbursementDoc";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 // We now return the file directly; no local filesystem writes
 // Removed env usage for club/treasurer; values come from the form
 
@@ -7,6 +9,10 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session) {
+      return new Response("Unauthorized", { status: 401 });
+    }
     const form = await req.formData();
 
     // Form fields
