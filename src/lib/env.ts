@@ -9,6 +9,11 @@ const EnvSchema = z.object({
   TREASURER_ACCOUNT_NUMBER: z.string().min(1),
   TREASURER_ACCOUNT_TYPE: z.string().min(1),
   TREASURER_IFSC: z.string().min(1),
+  // Optional auth vars are not validated here to avoid blocking local dev; Auth.js will error if missing
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  NEXTAUTH_SECRET: z.string().optional(),
+  ALLOWED_GOOGLE_DOMAIN: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

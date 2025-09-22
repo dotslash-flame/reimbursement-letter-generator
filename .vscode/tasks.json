@@ -1,0 +1,15 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "pnpm add next-auth",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"add",
+				"next-auth"
+			],
+			"group": "build"
+		}
+	]
+}
