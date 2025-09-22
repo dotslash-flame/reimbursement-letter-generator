@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useSession, signIn } from "next-auth/react";
 
 const itemSchema = z.object({ name: z.string().min(1), cost: z.coerce.number().nonnegative() });
 const eventSchema = z.object({ name: z.string().min(1), date: z.string().min(1), items: z.array(itemSchema).min(1) });
@@ -24,6 +25,8 @@ type FormValues = z.infer<typeof formSchema>;
 export default function Home() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [resultPath, setResultPath] = React.useState<string | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const { data: session } = useSession();
 
   const form = useForm<FormValues>({
     defaultValues: {
@@ -164,8 +167,65 @@ export default function Home() {
       </form>
 
       {resultPath && (
-        <div className="rounded-md border p-4 text-sm">
-          Letter saved to: <code>{resultPath}</code>
+        <div className="rounded-md border p-4 space-y-3 text-sm">
+          <div>
+            Letter saved to: <code>{resultPath}</code>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <a
+              className="underline text-blue-600"
+              href={`/${resultPath}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Download .docx
+            </a>
+            <a
+              className="underline text-blue-600"
+              href={`https://view.officeapps.live.com/op/view.aspx?src=${typeof window !== "undefined" ? encodeURIComponent(window.location.origin + "/" + resultPath) : ""}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Preview online
+            </a>
+          </div>
+          <div className="pt-2 border-t flex items-center gap-3">
+            <Button
+              type="button"
+              disabled={!session || !resultPath || uploading}
+              onClick={async () => {
+                if (!session) {
+                  signIn("google");
+                  return;
+                }
+                if (!resultPath) return;
+                setUploading(true);
+                try {
+                  const blob = await (await fetch(`/${resultPath}`)).blob();
+                  const fd = new FormData();
+                  fd.append("file", new File([blob], resultPath.split("/").pop() || "letter.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+                  fd.append("name", resultPath.split("/").pop() || "letter.docx");
+                  const res = await fetch("/api/upload-to-drive", { method: "POST", body: fd });
+                  const json = await res.json();
+                  if (json?.ok) {
+                    alert("Uploaded to Drive. You can manage sharing in Google Drive.");
+                    // Optionally show link
+                    if (json.file?.webViewLink) {
+                      window.open(json.file.webViewLink, "_blank");
+                    }
+                  } else {
+                    alert(json?.error || "Upload failed");
+                  }
+                } catch (e: any) {
+                  alert(e?.message || String(e));
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            >
+              {session ? (uploading ? "Uploading…" : "Upload to Google Drive") : "Sign in to upload"}
+            </Button>
+          </div>
         </div>
       )}
     </div>

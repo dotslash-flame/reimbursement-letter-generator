@@ -14,6 +14,8 @@ const EnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   NEXTAUTH_SECRET: z.string().optional(),
   ALLOWED_GOOGLE_DOMAIN: z.string().optional(),
+  // Google Drive upload target folder (the authenticated user must have write access)
+  GOOGLE_DRIVE_FOLDER_ID: z.string().optional(),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
