@@ -1,14 +1,6 @@
 import { z } from "zod";
 
 const EnvSchema = z.object({
-  NEXT_PUBLIC_CLUB_NAME: z.string().min(1, "Club name missing"),
-  TREASURER_NAME: z.string().min(1),
-  TREASURER_STUDENT_ID: z.string().min(1),
-  TREASURER_BANK_NAME: z.string().min(1),
-  TREASURER_BANK_BRANCH: z.string().min(1),
-  TREASURER_ACCOUNT_NUMBER: z.string().min(1),
-  TREASURER_ACCOUNT_TYPE: z.string().min(1),
-  TREASURER_IFSC: z.string().min(1),
   // Optional auth vars are not validated here to avoid blocking local dev; Auth.js will error if missing
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),

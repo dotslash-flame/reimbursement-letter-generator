@@ -11,30 +11,33 @@ import {
 } from "docx";
 import { readFile } from "fs/promises";
 import path from "path";
-import { getEnv } from "@/lib/env";
 import {
   buildEventsTable,
   buildPeopleTable,
   buildAccountParagraphs,
   buildImagesLayout,
 } from "@/lib/docxHelpers";
+import type { TreasurerAccountInfo } from "@/lib/docxHelpers";
 
 export interface ReimbursementDocParams {
+  clubName: string;
   dateOfSubmission: string;
   events: Array<{ name: string; date: string; items: Array<{ name: string; cost: number }> }>;
   people: Array<{ name: string; batch: string; email: string }>;
   totalAmount: number;
   imageFiles: File[];
+  treasurer: TreasurerAccountInfo & { treasurerStudentId: string };
 }
 
 export async function createReimbursementDoc({
+  clubName,
   dateOfSubmission,
   events,
   people,
   totalAmount,
   imageFiles,
+  treasurer,
 }: ReimbursementDocParams): Promise<Buffer> {
-  const env = getEnv();
   const normalSpacing = { before: 0, after: 200 };
   const boldSpacing = { before: 240, after: 240 };
   const p = (text: string) =>
@@ -103,7 +106,7 @@ export async function createReimbursementDoc({
           }),
         },
         children: [
-          pBold(`Subject: ${env.NEXT_PUBLIC_CLUB_NAME} Reimbursement`),
+          pBold(`Subject: ${clubName} Reimbursement`),
           new Paragraph({
             children: [
               new TextRun({ text: `Date of Submission: `, bold: true }),
@@ -113,18 +116,25 @@ export async function createReimbursementDoc({
           }),
           p("Dear ma’am,"),
           p(
-            `As you may be aware, the ${env.NEXT_PUBLIC_CLUB_NAME} conducted the below-listed event(s) at FLAME University.`
+            `As you may be aware, the ${clubName} conducted the below-listed event(s) at FLAME University.`
           ),
           new Paragraph({
             children: [
               new TextRun({
-                text: `Please approve an amount of INR ${totalAmount.toFixed(2)}/- to be paid to ${env.TREASURER_NAME}, ${env.TREASURER_STUDENT_ID} for the below-listed items and services that were purchased for the event(s).`,
+                text: `Please approve an amount of INR ${totalAmount.toFixed(2)}/- to be paid to ${treasurer.treasurerName}, ${treasurer.treasurerStudentId} for the below-listed items and services that were purchased for the event(s).`,
               }),
             ],
             spacing: normalSpacing,
           }),
           p("Kindly transfer the amount to the Treasurer through the account details given below."),
-          ...buildAccountParagraphs(env),
+          ...buildAccountParagraphs({
+            treasurerName: treasurer.treasurerName,
+            treasurerAccountNumber: treasurer.treasurerAccountNumber,
+            treasurerAccountType: treasurer.treasurerAccountType,
+            treasurerBankName: treasurer.treasurerBankName,
+            treasurerBankBranch: treasurer.treasurerBankBranch,
+            treasurerIFSC: treasurer.treasurerIFSC,
+          }),
           new Paragraph({ text: "", spacing: { before: 0, after: 400 } }),
           p("Thank you."),
           p("Regards,"),

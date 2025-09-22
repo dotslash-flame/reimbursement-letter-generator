@@ -14,7 +14,7 @@ import {
 } from "docx";
 import imageSize from "image-size";
 import sharp from "sharp";
-import { getEnv } from "@/lib/env";
+// Removed env dependency; helpers now accept explicit values
 
 export function buildEventsTable(
   events: Array<{
@@ -64,48 +64,57 @@ export function buildPeopleTable(people: Array<{ name: string; batch: string; em
   });
 }
 
-export function buildAccountParagraphs(env: ReturnType<typeof getEnv>) {
+export type TreasurerAccountInfo = {
+  treasurerName: string;
+  treasurerAccountNumber: string;
+  treasurerAccountType: string;
+  treasurerBankName: string;
+  treasurerBankBranch: string;
+  treasurerIFSC: string;
+};
+
+export function buildAccountParagraphs(info: TreasurerAccountInfo) {
   const spacing = { before: 0, after: 200 };
   return [
     new Paragraph({
       children: [
         new TextRun({ text: `Account Holder's Name: `, bold: true }),
-        new TextRun(`${env.TREASURER_NAME}`),
+        new TextRun(`${info.treasurerName}`),
       ],
       spacing,
     }),
     new Paragraph({
       children: [
         new TextRun({ text: `Account Number: `, bold: true }),
-        new TextRun(`${env.TREASURER_ACCOUNT_NUMBER}`),
+        new TextRun(`${info.treasurerAccountNumber}`),
       ],
       spacing,
     }),
     new Paragraph({
       children: [
         new TextRun({ text: `Account Type: `, bold: true }),
-        new TextRun(`${env.TREASURER_ACCOUNT_TYPE}`),
+        new TextRun(`${info.treasurerAccountType}`),
       ],
       spacing,
     }),
     new Paragraph({
       children: [
         new TextRun({ text: `Bank: `, bold: true }),
-        new TextRun(`${env.TREASURER_BANK_NAME}`),
+        new TextRun(`${info.treasurerBankName}`),
       ],
       spacing,
     }),
     new Paragraph({
       children: [
         new TextRun({ text: `Branch: `, bold: true }),
-        new TextRun(`${env.TREASURER_BANK_BRANCH}`),
+        new TextRun(`${info.treasurerBankBranch}`),
       ],
       spacing,
     }),
     new Paragraph({
       children: [
         new TextRun({ text: `IFSC Code: `, bold: true }),
-        new TextRun(`${env.TREASURER_IFSC}`),
+        new TextRun(`${info.treasurerIFSC}`),
       ],
       spacing,
     }),

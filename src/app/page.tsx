@@ -14,6 +14,14 @@ const itemSchema = z.object({ name: z.string().min(1), cost: z.coerce.number().n
 const eventSchema = z.object({ name: z.string().min(1), date: z.string().min(1), items: z.array(itemSchema).min(1) });
 const personSchema = z.object({ name: z.string().min(1), batch: z.string().min(1), email: z.string().email() });
 const formSchema = z.object({
+  clubName: z.string().min(1, "Club name is required"),
+  treasurerName: z.string().min(1),
+  treasurerStudentId: z.string().min(1),
+  treasurerBankName: z.string().min(1),
+  treasurerBankBranch: z.string().min(1),
+  treasurerAccountNumber: z.string().min(1),
+  treasurerAccountType: z.string().min(1),
+  treasurerIFSC: z.string().min(1),
   dateOfSubmission: z.string().min(1),
   events: z.array(eventSchema).min(1),
   people: z.array(personSchema).min(1),
@@ -30,6 +38,14 @@ export default function Home() {
 
   const form = useForm<FormValues>({
     defaultValues: {
+      clubName: "",
+      treasurerName: "",
+      treasurerStudentId: "",
+      treasurerBankName: "",
+      treasurerBankBranch: "",
+      treasurerAccountNumber: "",
+      treasurerAccountType: "",
+      treasurerIFSC: "",
       dateOfSubmission: new Date().toISOString().slice(0, 10),
       events: [
         { name: "Example Event 1", date: new Date().toISOString().slice(0, 10), items: [{ name: "Item 1", cost: 200 }] },
@@ -62,7 +78,15 @@ export default function Home() {
     setIsSubmitting(true);
     setResultPath(null);
     const fd = new FormData();
-    fd.append("dateOfSubmission", parsed.data.dateOfSubmission);
+  fd.append("clubName", parsed.data.clubName);
+  fd.append("treasurerName", parsed.data.treasurerName);
+  fd.append("treasurerStudentId", parsed.data.treasurerStudentId);
+  fd.append("treasurerBankName", parsed.data.treasurerBankName);
+  fd.append("treasurerBankBranch", parsed.data.treasurerBankBranch);
+  fd.append("treasurerAccountNumber", parsed.data.treasurerAccountNumber);
+  fd.append("treasurerAccountType", parsed.data.treasurerAccountType);
+  fd.append("treasurerIFSC", parsed.data.treasurerIFSC);
+  fd.append("dateOfSubmission", parsed.data.dateOfSubmission);
     fd.append("events", JSON.stringify(parsed.data.events));
     fd.append("people", JSON.stringify(parsed.data.people));
     fd.append("totalAmount", String(totalAmount(parsed.data)));
@@ -79,7 +103,7 @@ export default function Home() {
     else alert(data?.error || "Failed to generate letter");
   }
 
-  const clubName = process.env.NEXT_PUBLIC_CLUB_NAME || "Your Club";
+  const clubName = form.watch("clubName") || "Your Club";
 
   const values = form.watch();
   const total = totalAmount(values);
@@ -96,6 +120,10 @@ export default function Home() {
             <CardTitle>Submission Details</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="clubName">Club Name</Label>
+              <Input id="clubName" placeholder="Photography Club" {...form.register("clubName")} />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="dateOfSubmission">Date of Submission</Label>
               <Input id="dateOfSubmission" type="date" {...form.register("dateOfSubmission")} />
@@ -103,6 +131,42 @@ export default function Home() {
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="images">Bills / Screenshots (multiple)</Label>
               <Input id="images" type="file" multiple accept="image/*" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Treasurer & Bank Details</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="treasurerName">Treasurer Name</Label>
+              <Input id="treasurerName" placeholder="John Doe" {...form.register("treasurerName")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerStudentId">Treasurer Student ID</Label>
+              <Input id="treasurerStudentId" placeholder="UGLE2022-0123" {...form.register("treasurerStudentId")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerBankName">Bank Name</Label>
+              <Input id="treasurerBankName" placeholder="HDFC Bank" {...form.register("treasurerBankName")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerBankBranch">Bank Branch</Label>
+              <Input id="treasurerBankBranch" placeholder="Kothrud Branch" {...form.register("treasurerBankBranch")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerAccountNumber">Account Number</Label>
+              <Input id="treasurerAccountNumber" placeholder="1234567890" {...form.register("treasurerAccountNumber")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerAccountType">Account Type</Label>
+              <Input id="treasurerAccountType" placeholder="Savings" {...form.register("treasurerAccountType")} />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="treasurerIFSC">IFSC Code</Label>
+              <Input id="treasurerIFSC" placeholder="HDFC0000123" {...form.register("treasurerIFSC")} />
             </div>
           </CardContent>
         </Card>

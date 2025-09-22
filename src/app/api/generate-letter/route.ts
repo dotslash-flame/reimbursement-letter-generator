@@ -15,7 +15,7 @@ import { createReimbursementDoc } from "@/lib/createReimbursementDoc";
 
 import { writeFile, mkdir, readFile } from "fs/promises";
 import path from "path";
-import { getEnv } from "@/lib/env";
+// Removed env usage for club/treasurer; values come from the form
 
 export const runtime = "nodejs";
 
@@ -25,6 +25,14 @@ export async function POST(req: NextRequest) {
 
     // Form fields
     const dateOfSubmission = String(form.get("dateOfSubmission") || "");
+  const clubName = String(form.get("clubName") || "");
+  const treasurerName = String(form.get("treasurerName") || "");
+  const treasurerStudentId = String(form.get("treasurerStudentId") || "");
+  const treasurerBankName = String(form.get("treasurerBankName") || "");
+  const treasurerBankBranch = String(form.get("treasurerBankBranch") || "");
+  const treasurerAccountNumber = String(form.get("treasurerAccountNumber") || "");
+  const treasurerAccountType = String(form.get("treasurerAccountType") || "");
+  const treasurerIFSC = String(form.get("treasurerIFSC") || "");
     const eventsJson = String(form.get("events") || "[]");
     const peopleJson = String(form.get("people") || "[]");
     const totalAmount = Number(form.get("totalAmount") || 0);
@@ -46,16 +54,26 @@ export async function POST(req: NextRequest) {
     const people: Array<{ name: string; batch: string; email: string }>= JSON.parse(peopleJson);
 
     const buffer = await createReimbursementDoc({
+      clubName,
       dateOfSubmission,
       events,
       people,
       totalAmount,
       imageFiles,
+      treasurer: {
+        treasurerName,
+        treasurerStudentId,
+        treasurerBankName,
+        treasurerBankBranch,
+        treasurerAccountNumber,
+        treasurerAccountType,
+        treasurerIFSC,
+      },
     });
-    const env = getEnv();
     const lettersDir = path.join(process.cwd(), "letters");
     await mkdir(lettersDir, { recursive: true });
-    const fileName = `${env.NEXT_PUBLIC_CLUB_NAME.replace(/\s+/g, "-")}-reimbursement-${Date.now()}.docx`;
+    const safeClub = (clubName || "Club").replace(/\s+/g, "-");
+    const fileName = `${safeClub}-reimbursement-${Date.now()}.docx`;
     const filePath = path.join(lettersDir, fileName);
     await writeFile(filePath, buffer);
 
