@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ModeToggle } from "@/components/mode-toggle";
+import { AuthProvider } from "@/components/auth-provider";
+import { AuthButtons } from "@/components/auth-buttons";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,17 +29,22 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <ThemeProvider>
-          <div className="min-h-screen">
-            <div className="sticky top-0 z-10 border-b bg-white/70 backdrop-blur supports-[backdrop-filter]:bg-white/60 dark:bg-neutral-950/70 dark:supports-[backdrop-filter]:bg-neutral-950/60">
-              <div className="mx-auto max-w-5xl p-4 flex items-center justify-between">
-                <span className="text-sm font-medium">FLAME Reimbursement Letter Generator</span>
-                <ModeToggle />
+        <AuthProvider>
+          <ThemeProvider>
+            <div className="min-h-screen">
+              <div className="sticky top-0 z-10 border-b bg-white/70 backdrop-blur supports-[backdrop-filter]:bg-white/60 dark:bg-neutral-950/70 dark:supports-[backdrop-filter]:bg-neutral-950/60">
+                <div className="mx-auto max-w-5xl p-4 flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium">FLAME Reimbursement Letter Generator</span>
+                  <div className="flex items-center gap-2">
+                    <AuthButtons />
+                    <ModeToggle />
+                  </div>
+                </div>
               </div>
+              <main className="mx-auto max-w-5xl p-4 sm:p-6">{children}</main>
             </div>
-            <main className="mx-auto max-w-5xl p-4 sm:p-6">{children}</main>
-          </div>
-        </ThemeProvider>
+          </ThemeProvider>
+        </AuthProvider>
       </body>
     </html>
   );

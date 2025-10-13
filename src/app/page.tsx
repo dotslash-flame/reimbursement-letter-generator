@@ -8,11 +8,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useSession, signIn } from "next-auth/react";
 
 const itemSchema = z.object({ name: z.string().min(1), cost: z.coerce.number().nonnegative() });
 const eventSchema = z.object({ name: z.string().min(1), date: z.string().min(1), items: z.array(itemSchema).min(1) });
 const personSchema = z.object({ name: z.string().min(1), batch: z.string().min(1), email: z.string().email() });
 const formSchema = z.object({
+  clubName: z.string().min(1, "Club name is required"),
+  treasurerName: z.string().min(1),
+  treasurerStudentId: z.string().min(1),
+  treasurerBankName: z.string().min(1),
+  treasurerBankBranch: z.string().min(1),
+  treasurerAccountNumber: z.string().min(1),
+  treasurerAccountType: z.string().min(1),
+  treasurerIFSC: z.string().min(1),
   dateOfSubmission: z.string().min(1),
   events: z.array(eventSchema).min(1),
   people: z.array(personSchema).min(1),
@@ -23,15 +32,26 @@ type FormValues = z.infer<typeof formSchema>;
 
 export default function Home() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [resultPath, setResultPath] = React.useState<string | null>(null);
+  const [generatedBlob, setGeneratedBlob] = React.useState<Blob | null>(null);
+  const [generatedFileName, setGeneratedFileName] = React.useState<string | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const { data: session } = useSession();
 
   const form = useForm<FormValues>({
     defaultValues: {
+      clubName: "",
+      treasurerName: "",
+      treasurerStudentId: "",
+      treasurerBankName: "",
+      treasurerBankBranch: "",
+      treasurerAccountNumber: "",
+      treasurerAccountType: "",
+      treasurerIFSC: "",
       dateOfSubmission: new Date().toISOString().slice(0, 10),
       events: [
-        { name: "Example Event 1", date: new Date().toISOString().slice(0, 10), items: [{ name: "Item 1", cost: 200 }] },
+        { name: "", date: new Date().toISOString().slice(0, 10), items: [{ name: "", cost: 0 }] },
       ],
-      people: [{ name: "Example Person", batch: "UG2025", email: "example@flame.edu.in" }],
+      people: [{ name: "", batch: "", email: "" }],
     },
   });
 
@@ -57,9 +77,18 @@ export default function Home() {
       return;
     }
     setIsSubmitting(true);
-    setResultPath(null);
+  setGeneratedBlob(null);
+  setGeneratedFileName(null);
     const fd = new FormData();
-    fd.append("dateOfSubmission", parsed.data.dateOfSubmission);
+  fd.append("clubName", parsed.data.clubName);
+  fd.append("treasurerName", parsed.data.treasurerName);
+  fd.append("treasurerStudentId", parsed.data.treasurerStudentId);
+  fd.append("treasurerBankName", parsed.data.treasurerBankName);
+  fd.append("treasurerBankBranch", parsed.data.treasurerBankBranch);
+  fd.append("treasurerAccountNumber", parsed.data.treasurerAccountNumber);
+  fd.append("treasurerAccountType", parsed.data.treasurerAccountType);
+  fd.append("treasurerIFSC", parsed.data.treasurerIFSC);
+  fd.append("dateOfSubmission", parsed.data.dateOfSubmission);
     fd.append("events", JSON.stringify(parsed.data.events));
     fd.append("people", JSON.stringify(parsed.data.people));
     fd.append("totalAmount", String(totalAmount(parsed.data)));
@@ -70,13 +99,22 @@ export default function Home() {
     }
 
     const res = await fetch("/api/generate-letter", { method: "POST", body: fd });
-    const data = await res.json();
     setIsSubmitting(false);
-    if (data?.ok) setResultPath(data.path);
-    else alert(data?.error || "Failed to generate letter");
+    if (!res.ok) {
+      const txt = await res.text();
+      alert(txt || "Failed to generate letter");
+      return;
+    }
+    // Response is the .docx bytes; attempt to infer filename from Content-Disposition
+    const cd = res.headers.get("Content-Disposition") || "";
+    const match = cd.match(/filename="?([^";]+)"?/i);
+    const fileName = match?.[1] || `reimbursement-${Date.now()}.docx`;
+    const blob = await res.blob();
+    setGeneratedBlob(blob);
+    setGeneratedFileName(fileName);
   }
 
-  const clubName = process.env.NEXT_PUBLIC_CLUB_NAME || "Your Club";
+  const clubName = form.watch("clubName") || "Your Club";
 
   const values = form.watch();
   const total = totalAmount(values);
@@ -93,6 +131,10 @@ export default function Home() {
             <CardTitle>Submission Details</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="clubName">Club Name</Label>
+              <Input id="clubName" placeholder="Enter club name" {...form.register("clubName")} />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="dateOfSubmission">Date of Submission</Label>
               <Input id="dateOfSubmission" type="date" {...form.register("dateOfSubmission")} />
@@ -100,6 +142,51 @@ export default function Home() {
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="images">Bills / Screenshots (multiple)</Label>
               <Input id="images" type="file" multiple accept="image/*" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Treasurer & Bank Details</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="treasurerName">Treasurer Name</Label>
+              <Input id="treasurerName" placeholder="Enter treasurer's full name" {...form.register("treasurerName")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerStudentId">Treasurer Student ID</Label>
+              <Input id="treasurerStudentId" placeholder="Enter student ID" {...form.register("treasurerStudentId")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerBankName">Bank Name</Label>
+              <Input id="treasurerBankName" placeholder="Enter bank name" {...form.register("treasurerBankName")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerBankBranch">Bank Branch</Label>
+              <Input id="treasurerBankBranch" placeholder="Enter bank branch" {...form.register("treasurerBankBranch")} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="treasurerAccountNumber">Account Number</Label>
+              <Input id="treasurerAccountNumber" placeholder="Enter account number" {...form.register("treasurerAccountNumber")} />
+            </div>
+            <div className="space-y-2">
+              <Label>Account Type</Label>
+              <div className="flex items-center gap-6">
+                <label className="flex items-center gap-2">
+                  <input type="radio" value="Savings" {...form.register("treasurerAccountType")} />
+                  <span>Savings</span>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" value="Current" {...form.register("treasurerAccountType")} />
+                  <span>Current</span>
+                </label>
+              </div>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="treasurerIFSC">IFSC Code</Label>
+              <Input id="treasurerIFSC" placeholder="Enter IFSC code (e.g., HDFC0000123)" {...form.register("treasurerIFSC")} />
             </div>
           </CardContent>
         </Card>
@@ -162,10 +249,69 @@ export default function Home() {
           </Button>
         </div>
       </form>
-
-      {resultPath && (
-        <div className="rounded-md border p-4 text-sm">
-          Letter saved to: <code>{resultPath}</code>
+      {generatedBlob && (
+        <div className="rounded-md border p-4 space-y-3 text-sm">
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (!generatedBlob) return;
+                const url = URL.createObjectURL(generatedBlob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = generatedFileName || "letter.docx";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Download .docx
+            </Button>
+            <Button
+              type="button"
+              disabled={!session || uploading}
+              onClick={async () => {
+                if (!session) {
+                  signIn("google");
+                  return;
+                }
+                if (!generatedBlob) return;
+                setUploading(true);
+                try {
+                  const fd = new FormData();
+                  fd.append(
+                    "file",
+                    new File(
+                      [generatedBlob],
+                      generatedFileName || "letter.docx",
+                      {
+                        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                      }
+                    )
+                  );
+                  fd.append("name", generatedFileName || "letter.docx");
+                  const res = await fetch("/api/upload-to-drive", { method: "POST", body: fd });
+                  const json = await res.json();
+                  if (json?.ok) {
+                    alert("Uploaded to Drive. You can manage sharing in Google Drive.");
+                    if (json.file?.webViewLink) {
+                      window.open(json.file.webViewLink, "_blank");
+                    }
+                  } else {
+                    alert(json?.error || "Upload failed");
+                  }
+                } catch (e: any) {
+                  alert(e?.message || String(e));
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            >
+              {session ? (uploading ? "Uploading…" : "Upload to Google Drive") : "Sign in to upload"}
+            </Button>
+          </div>
         </div>
       )}
     </div>
@@ -228,3 +374,4 @@ function EventSection({ form, index, onRemoveEvent }: EventSectionProps) {
     </div>
   );
 }
+ 
