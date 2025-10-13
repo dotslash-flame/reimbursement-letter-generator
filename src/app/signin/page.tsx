@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, Suspense } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-export default function SignInPage() {
-  const { data: session, status } = useSession();
+function SignInContent() {
+  const { status } = useSession();
   const search = useSearchParams();
   const router = useRouter();
 
@@ -34,5 +34,13 @@ export default function SignInPage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen grid place-items-center">Loading...</div>}>
+      <SignInContent />
+    </Suspense>
   );
 }

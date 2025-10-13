@@ -4,8 +4,9 @@ import { readFile, stat } from "fs/promises";
 
 export const runtime = "nodejs";
 
-export async function GET(_req: NextRequest, { params }: { params: { path: string[] } }) {
-    const parts = params.path || [];
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+    const resolvedParams = await params;
+    const parts = resolvedParams.path || [];
     // Basic path traversal guard
     if (
         parts.length === 0 ||

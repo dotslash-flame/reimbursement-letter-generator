@@ -73,8 +73,9 @@ export async function POST(req: NextRequest) {
     headers.set("Content-Disposition", `attachment; filename="${encodeURIComponent(fileName)}"`);
     const ab = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
     return new Response(ab as unknown as BodyInit, { status: 200, headers });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error(err);
-    return new Response(err?.message || String(err), { status: 500 });
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    return new Response(errorMessage, { status: 500 });
   }
 }

@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     // Read access token directly from JWT to avoid relying on client-exposed session
     const token = await getToken({ req, raw: false });
-    const accessToken = (token as any)?.accessToken as string | undefined;
+    const accessToken = token?.accessToken as string | undefined;
     if (!accessToken) {
       return new Response(JSON.stringify({ ok: false, error: "Missing access token" }), {
         status: 401,
@@ -105,9 +105,10 @@ export async function POST(req: NextRequest) {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error(e);
-    return new Response(JSON.stringify({ ok: false, error: e?.message || String(e) }), {
+    const errorMessage = e instanceof Error ? e.message : String(e);
+    return new Response(JSON.stringify({ ok: false, error: errorMessage }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });

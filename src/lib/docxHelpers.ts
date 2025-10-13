@@ -1,10 +1,5 @@
 import {
-  AlignmentType,
-  Document,
-  Header,
   ImageRun,
-  LevelFormat,
-  Packer,
   Paragraph,
   Table,
   TableCell,
