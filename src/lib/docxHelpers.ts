@@ -48,6 +48,7 @@ export function buildEventsTable(
   return new Table({
     rows: [header, ...rows],
     width: { size: 100, type: WidthType.PERCENTAGE },
+    columnWidths: [2500, 1500, 6000], // Fixed column widths in DXA units (twentieths of a point)
   });
 }
 
@@ -61,6 +62,7 @@ export function buildPeopleTable(people: Array<{ name: string; batch: string; em
   return new Table({
     rows: [header, ...rows],
     width: { size: 100, type: WidthType.PERCENTAGE },
+    columnWidths: [3000, 2000, 5000], // Fixed column widths in DXA units
   });
 }
 
@@ -239,6 +241,7 @@ export async function buildImagesLayout(files: File[]) {
             }),
           ],
           width: { size: 100, type: WidthType.PERCENTAGE },
+          columnWidths: [5000, 5000], // Equal width columns for images
         })
       );
     } else {
