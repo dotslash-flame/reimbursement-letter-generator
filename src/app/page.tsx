@@ -25,7 +25,7 @@ const formSchema = z.object({
   dateOfSubmission: z.string().min(1),
   events: z.array(eventSchema).min(1),
   people: z.array(personSchema).min(1),
-  images: z.any().optional(),
+  images: z.unknown().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -302,8 +302,9 @@ export default function Home() {
                   } else {
                     alert(json?.error || "Upload failed");
                   }
-                } catch (e: any) {
-                  alert(e?.message || String(e));
+                } catch (e: unknown) {
+                  const errorMessage = e instanceof Error ? e.message : String(e);
+                  alert(errorMessage);
                 } finally {
                   setUploading(false);
                 }

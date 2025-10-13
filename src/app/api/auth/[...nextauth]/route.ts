@@ -1,5 +1,6 @@
 import NextAuth, { type NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
+import { JWT } from "next-auth/jwt";
 
 export const runtime = "nodejs";
 
@@ -24,9 +25,9 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async signIn({ account, profile }) {
+    async signIn({ profile }) {
       if (!allowedDomain) return true;
-      const email = (profile as any)?.email as string | undefined;
+      const email = profile?.email as string | undefined;
       if (!email) return false;
       const domain = email.split("@").pop();
       return domain?.toLowerCase() === allowedDomain.toLowerCase();
@@ -34,11 +35,11 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       // Expose token.sub (user id) if needed later
       if (session.user && token.sub) {
-        (session.user as any).id = token.sub;
+        (session.user as { id?: string }).id = token.sub;
       }
       // Pass access token info to the client (avoid secrets like refreshToken).
-      (session as any).accessToken = (token as any).accessToken;
-      (session as any).accessTokenExpires = (token as any).accessTokenExpires;
+      (session as { accessToken?: string }).accessToken = token.accessToken as string;
+      (session as { accessTokenExpires?: number }).accessTokenExpires = token.accessTokenExpires as number;
       return session;
     },
     async jwt({ token, account }) {
@@ -81,7 +82,7 @@ export const authOptions: NextAuthOptions = {
         } catch (e) {
           console.error("Error refreshing Google access token:", e);
           // Invalidate tokens so user signs in again
-          return { ...token, accessToken: undefined, accessTokenExpires: 0 } as any;
+          return { ...token, accessToken: undefined, accessTokenExpires: 0 } as JWT;
         }
       }
       return token;
